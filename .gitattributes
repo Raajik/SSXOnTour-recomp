@@ -19,3 +19,6 @@
 *.ps1  text eol=crlf
 *.sh   text eol=lf
 *.patch text eol=lf
+# Byte for byte: upstream files with CRLF lines (tools/recomp/test_flag_join.py)
+# appear in its context, and LF-normalising them stops it applying.
+patches/xboxrecomp-local.patch -text
