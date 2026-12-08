@@ -19,7 +19,9 @@ build or another game. Each fact says how it is known: **Verified** (checked by 
 - The project is a copy of SSX3-recomp (its runtime, Vulkan renderer, launcher, logging) with SSX 3's game code
   removed. `src/game_hooks.c` answers the renderer's game-state questions neutrally. Observed.
 - The toolkit is xboxrecomp at 193e299 (v0.13.1) with `patches/xboxrecomp-local.patch`: SSX 3's toolkit changes
-  plus this game's. `scripts/setup.sh` checks it out next to this repo as `../xboxrecomp-ssxot`. Observed.
+  plus this game's, and upstream v0.19.0's pipeline (`tools/`, `templates/`) with the runtime calls its lifter
+  emits (MXCSR, EFLAGS, cpuid, port I/O). The runtime is otherwise still v0.13.1's. `scripts/setup.sh` checks it
+  out next to this repo as `../xboxrecomp-ssxot`. Observed.
 - XDK library fixes SSX 3 needed carry over by byte match with addresses masked (`tools/match_funcs.py`): CRT
   `exp` `0x00286B50` and `fmod` `0x00286C84`, DirectSound effects download `0x002E2AA1`, D3D gamma ramp
   `0x002C0886`, D3D PGRAPH interrupt `0x002C2730`. The D3D device pointer is at `0x002D1DE8`, the D3D section's
