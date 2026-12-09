@@ -6,9 +6,11 @@
  * indices) and the same RECOMP_* hand-off as the Windows launcher, so an ini
  * carries over either way. Differences, all from what the Linux build of the
  * game can do:
- *  - no Fullscreen, FPS counter or Audio output rows: the SDL game window
- *    reads neither RECOMP_FULLSCREEN nor RECOMP_FPS_OVERLAY, and 5.1 output
- *    is XAudio2 only. Their keys in the ini are kept as they are.
+ *  - no FPS counter or Audio output rows: the SDL game window does not read
+ *    RECOMP_FPS_OVERLAY, and 5.1 output is XAudio2 only. Their keys in the
+ *    ini are kept as they are.
+ *  - Fullscreen is on by default (off on Windows): Steam's Game Mode leaves a
+ *    plain window at its 640x480, and Auto aspect then follows that 4:3.
  *  - "Auto" resolution and aspect ratio are resolved here from the desktop
  *    the launcher is on (the aspect as RECOMP_ASPECT); main.c asks the
  *    monitor only on Windows.
@@ -181,7 +183,7 @@ static void ini_save(void)
 /* ---- the form's state ---------------------------------------------------- */
 
 static char s_path[PATH_MAX];
-static int s_res, s_aspect, s_msaa, s_aniso, s_hud_edges = 1;
+static int s_res, s_aspect, s_msaa, s_aniso, s_hud_edges = 1, s_fullscreen = 1;
 static int s_crt, s_skipintro;
 static int s_ink, s_ink_color = 4, s_ink_sharpen = 4, s_ink_lines = 4;   /* Ink & Color; k_pct indices */
 static int s_loglevel = 2;
@@ -331,6 +333,7 @@ static void load_settings(void)
     s_res = ini_int("resolution", 0);
     s_aspect = ini_int("aspect", 0);
     s_hud_edges = ini_int("hud_edges", 1);
+    s_fullscreen = ini_int("fullscreen", 1);
     s_msaa = ini_int("msaa", 2);
     s_aniso = ini_int("aniso", 3);
     s_crt = ini_int("crt", 0);
@@ -349,6 +352,7 @@ static void save_settings(void)
     ini_set_int("resolution", s_res);
     ini_set_int("aspect", s_aspect);
     ini_set_int("hud_edges", s_hud_edges);
+    ini_set_int("fullscreen", s_fullscreen);
     ini_set_int("msaa", s_msaa);
     ini_set_int("aniso", s_aniso);
     ini_set_int("crt", s_crt);
@@ -639,6 +643,7 @@ static void play(void)
     env_set("RECOMP_WIDESCREEN", pick(k_aspect, N(k_aspect), s_aspect));
     env_set("RECOMP_ASPECT", s_aspect == 0 && have_dm && monitor_aspect(dm.w, dm.h, buf, sizeof buf) ? buf : NULL);
     env_set("RECOMP_HUD_EDGES", s_hud_edges ? NULL : "0");
+    env_set("RECOMP_FULLSCREEN", s_fullscreen ? "1" : NULL);
     env_set("RECOMP_MSAA", pick(k_msaa, N(k_msaa), s_msaa));
     env_set("RECOMP_ANISO", pick(k_aniso, N(k_aniso), s_aniso));
     env_set("RECOMP_CRT", s_crt ? "1" : NULL);
@@ -1002,6 +1007,8 @@ static int draw_form(int *want_play)
     row_label("Texture filtering", L, y, RH);
     combo(W_ANISO, CX, y, CW, RH, k_aniso, N(k_aniso), &s_aniso);
     y += RH + 10;
+    checkbox(L, y, 440, "Fullscreen (F11 or Alt+Enter switches in the game)", &s_fullscreen);
+    y += 24;
     checkbox(L, y, 440, "HUD at the screen edges (widescreen)", &s_hud_edges);
     y += 24;
     checkbox(L, y, 440, "CRT TV shader (needs a resolution above 480p)", &s_crt);

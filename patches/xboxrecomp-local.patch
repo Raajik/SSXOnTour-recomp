@@ -11035,10 +11035,10 @@ index 08bae4b..f12235a 100644
  #endif
 diff --git i/src/video/fb_present_sdl.c w/src/video/fb_present_sdl.c
 new file mode 100644
-index 0000000..d5f3e1a
+index 0000000..ec90a39
 --- /dev/null
 +++ w/src/video/fb_present_sdl.c
-@@ -0,0 +1,493 @@
+@@ -0,0 +1,521 @@
 +/**
 + * POSIX counterpart of fb_present.c: show the guest framebuffer in an SDL2
 + * window. Same contract (RECOMP_FB_WINDOW, flip-time copy, BMP dump, snap
@@ -11364,6 +11364,17 @@ index 0000000..d5f3e1a
 +    s_dump_quiet = 0;
 +}
 +
++/* Alt+Enter / F11: borderless fullscreen (the desktop's size), and back, as
++ * fb_present.c does on Windows. */
++static void fb_toggle_fullscreen(SDL_Window *win)
++{
++    int on = !(SDL_GetWindowFlags(win) & SDL_WINDOW_FULLSCREEN_DESKTOP);
++    if (SDL_SetWindowFullscreen(win, on ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0) != 0)
++        fprintf(stderr, "[FBWIN] fullscreen %s failed: %s\n", on ? "on" : "off", SDL_GetError());
++    else
++        fprintf(stderr, "[FBWIN] fullscreen %s\n", on ? "on" : "off");
++}
++
 +static void *fb_thread(void *unused)
 +{
 +    SDL_Window *win;
@@ -11379,10 +11390,18 @@ index 0000000..d5f3e1a
 +        s_fb_running = 0;
 +        return NULL;
 +    }
-+    win = SDL_CreateWindow("Xbox Recomp - Framebuffer",
-+                           SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED,
-+                           (int)s_fb_width, (int)s_fb_height,
-+                           SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE);
++    {
++        /* RECOMP_FULLSCREEN=1: start in borderless fullscreen (F11 /
++         * Alt+Enter still toggle) -- the launcher's "Fullscreen" box. Under
++         * gamescope (Steam's Game Mode) a plain window keeps its 640x480. */
++        const char *fs = getenv("RECOMP_FULLSCREEN");
++        Uint32 flags = SDL_WINDOW_SHOWN | SDL_WINDOW_RESIZABLE;
++        if (fs && *fs && *fs != '0')
++            flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;
++        win = SDL_CreateWindow("Xbox Recomp - Framebuffer",
++                               SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED,
++                               (int)s_fb_width, (int)s_fb_height, flags);
++    }
 +    ren = win ? SDL_CreateRenderer(win, -1, SDL_RENDERER_PRESENTVSYNC) : NULL;
 +    tex = ren ? SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888,
 +                                  SDL_TEXTUREACCESS_STREAMING,
@@ -11408,6 +11427,12 @@ index 0000000..d5f3e1a
 +                 * next flip reopened it. */
 +                fflush(NULL);
 +                _exit(0);
++            } else if (e.type == SDL_KEYDOWN &&
++                       (e.key.keysym.sym == SDLK_F11 ||
++                        (e.key.keysym.sym == SDLK_RETURN && (e.key.keysym.mod & KMOD_ALT)))) {
++                /* Not passed to the game: Enter is Start. */
++                if (!e.key.repeat)
++                    fb_toggle_fullscreen(win);
 +            } else if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) {
 +                int vk = sdl_to_vk(e.key.keysym.sym);
 +                /* RECOMP_KEY_TRACE: each key as it arrives, as in fb_present.c,
@@ -11435,6 +11460,9 @@ index 0000000..d5f3e1a
 +            } else if (e.type == SDL_WINDOWEVENT &&
 +                       e.window.event == SDL_WINDOWEVENT_FOCUS_GAINED) {
 +                fprintf(stderr, "[FBWIN] focus gained\n");
++            } else if (e.type == SDL_WINDOWEVENT &&
++                       e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
++                fprintf(stderr, "[FBWIN] window %dx%d\n", (int)e.window.data1, (int)e.window.data2);
 +            }
 +        }
 +        if (!(SDL_GetWindowFlags(win) & SDL_WINDOW_MINIMIZED)) {

@@ -84,6 +84,11 @@ matching game files as empty (`tests/kernel_mods`). Verified.
     push `sub_000C9070`, replace top `sub_000C4470`, clear `sub_000C4490`. 1 under the briefing, pause and
     quit dialog (state 15), 0 while racing and in the front end.
   - Not yet seen: the results screen, The Tour's events, freeride, multiplayer, replays.
+- Linux game window: the toolkit's SDL window opened at 640x480 and stayed there under gamescope (Steam's Game
+  Mode), so a widescreen frame was letterboxed into a 4:3 window and `RECOMP_WIDESCREEN=auto` followed it to 4:3.
+  It now opens borderless fullscreen with `RECOMP_FULLSCREEN=1` (the Linux launcher's default) and toggles on F11
+  / Alt+Enter (toolkit patch, `fb_present_sdl.c`). Seen in Steam Deck logs (`[FBWIN] framebuffer window open
+  (640x480)`, `window 640x480: frame aspect 1.333`); verified on a desktop: `[FBWIN] window 1920x1080`, frame 1.778.
 
 ## Tools that found these
 
