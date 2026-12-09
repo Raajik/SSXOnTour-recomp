@@ -1,6 +1,6 @@
 # Build artifacts
 build/
-build-abi/
+build-*/
 out/
 bin/
 *.obj
@@ -78,14 +78,8 @@ snap_tmp.bmp
 
 # Local rip / ISO
 disk/
-build-linux/
 /game
-build-linux-abi/
-build-portable/
-build-portable-spv/
 build-portable.cmake.log
-build-vk/
-build-linux/
 tk/
 src/recomp/
 game
@@ -96,7 +90,6 @@ dist/
 # tools/hdtex_match.py's signature cache
 hd-textures/.sig_cache.npz
 disk
-build-web/
 
 # Python bytecode from the tools and their tests
 __pycache__/
