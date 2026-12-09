@@ -26,6 +26,10 @@ copy (the translated code, the program, texture packs) stays on your machine; pl
 
 ![A race start with Ink & Color off and on](docs/screenshots/compare-ink.jpg)
 
+### Widescreen
+
+![The same moment of a race at 4:3, as on the Xbox, and at 16:9 with more on both sides and the HUD at the edges](docs/screenshots/compare-widescreen.jpg)
+
 ### Upscaled textures
 
 ![The title logo with the original textures and with the upscaled textures mod, both at 1080p](docs/screenshots/compare-textures.jpg)
