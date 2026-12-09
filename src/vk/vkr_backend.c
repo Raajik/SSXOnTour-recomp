@@ -4,6 +4,7 @@
  * 32-bit surface drawn to). Draws and clears on any other target are declined
  * so the software rasteriser still handles them in guest memory. */
 #include "vkr_thread.h"
+#include "vkr_hud.h"
 #include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -971,18 +972,6 @@ static void primlog(const VkrDrawState *st, uint32_t n, int gpu_vsh)
  * are placed alone and join no group.
  *
  * RECOMP_HUD_TRACE=1 logs one frame's decisions a second, =2 every frame. */
-#define HUD_TOUCH_PX  4.0f             /* gap still counted as touching */
-#define HUD_MOTION_PX 24.0f            /* sideways drift allowed against last frame:
-                                          the music notification slides in ~8 px a frame */
-#define HUD_PIECE_MAX 0.45f            /* of the guest width; the notification body is 0.36 */
-#define HUD_MAX_BOXES 512
-
-typedef struct { float x0, x1, y0, y1; } HudBox;
-/* shift: the placement in use; pending/pend_n: a different placement and
- * for how many frames in a row the element's box has asked for it;
- * changed: the frame the placement last changed, from: what it was before
- * (the flicker report). */
-typedef struct { HudBox b; float shift, pending, from; int pend_n; unsigned changed; } HudGroup;
 #define HUD_CONFIRM   30               /* frames (0.5 s) a new placement must hold before it is taken:
                                           a passing trick name merged with the speed readout for 14 */
 #define HUD_FLICKER   90               /* a change undone within this many frames is a flicker */
@@ -1008,118 +997,39 @@ static int hud_edges_on(void)
     return on && ssx3_WidescreenNow();
 }
 
-static int hud_near(const HudBox *a, const HudBox *b, float dx)
-{
-    return a->x0 <= b->x1 + dx && a->x1 >= b->x0 - dx
-        && a->y0 <= b->y1 + HUD_TOUCH_PX && a->y1 >= b->y0 - HUD_TOUCH_PX;
-}
-
-/* One element: touching, or on the same text line with no more than a word
- * space between them (gap <= HUD_LINE_GAP x the line's height, vertical
- * overlap >= 60% of the lower box) -- a label and its value drawn apart,
- * like the "$" and the amount of Conquer the Mountain's money counter, which
- * sit on both sides of the two-thirds line and were placed apart. */
-#define HUD_LINE_GAP 1.5f
-static int hud_touch(const HudBox *a, const HudBox *b)
-{
-    float ha = a->y1 - a->y0, hb = b->y1 - b->y0, h = ha < hb ? ha : hb;
-    float ov = (a->y1 < b->y1 ? a->y1 : b->y1) - (a->y0 > b->y0 ? a->y0 : b->y0);
-    float gap = a->x0 > b->x1 ? a->x0 - b->x1 : b->x0 > a->x1 ? b->x0 - a->x1 : 0.0f;
-    float hmax = ha > hb ? ha : hb;
-    if (hud_near(a, b, HUD_TOUCH_PX))
-        return 1;
-    /* Text only: both pieces at most a line high (24 px) and of similar
-     * height. Without that, two tall pieces -- the progress meter on the
-     * left, the boost meter on the right, ~300 px each -- got a 450 px
-     * allowance and chained the whole HUD into one element, which then sat
-     * in the middle. */
-    if (hmax > 24.0f || hmax > 1.5f * h)
-        return 0;
-    return h > 2.0f && ov >= 0.6f * h && gap <= HUD_LINE_GAP * h;
-}
-
-/* The NDC x offset for a box of the guest screen, by its centre. */
-static float hud_place(const HudBox *b)
+/* hud_place and hud_place_kept (vkr_hud.c) for this renderer's guest width,
+ * aspect and RECOMP_HUD_MARGIN. */
+static float hud_margin(void)
 {
     static float margin = -1.0f;
-    float gw = s_w ? (float)s_w : 640.0f, sq, cx;
     if (margin < 0.0f) {
         const char *e = getenv("RECOMP_HUD_MARGIN");
         margin = e && *e ? (float)atof(e) / 100.0f : 0.0f;
         if (margin < 0.0f) margin = 0.0f;
         if (margin > 1.0f) margin = 1.0f;
     }
-    sq = 1.0f / (ssx3_Aspect() * 0.75f);   /* the shaders' squeeze2d */
-    cx = (b->x0 + b->x1) * 0.5f;
-    /* A box that starts at an edge (within 15%) and does not reach the
-     * other belongs to that edge, whatever its width: the radio box with a
-     * long song title (53-380) has its centre in the middle third. */
-    if (b->x0 < gw * 0.15f && b->x1 <= gw * 0.85f)
-        cx = 0.0f;
-    else if (b->x1 > gw * 0.85f && b->x0 >= gw * 0.15f)
-        cx = gw;
-    if (cx < gw / 3.0f)
-        return (sq - 1.0f) * (1.0f - margin);
-    if (cx > gw * 2.0f / 3.0f)
-        return (1.0f - sq) * (1.0f - margin);
-    return 0.0f;
+    return margin;
 }
 
-/* hud_place for an element already at an edge: its centre must pass the
- * third's line by HUD_BAND of the width before it leaves that edge. A text
- * box whose centre sits near the line (the freestyle tip panel, 53-349 px,
- * plus a prompt reaching to 388 for ~0.7 s) otherwise crossed it whenever a
- * piece came or went. Only the edges hold: held in the middle, the radio
- * box that slides in from the left stayed there. */
-#define HUD_BAND 0.05f
-static float hud_place_kept(const HudBox *b, float cur)
+static float hud_place_now(const HudBox *b)
 {
-    float gw = s_w ? (float)s_w : 640.0f, band = gw * HUD_BAND;
-    float cx = (b->x0 + b->x1) * 0.5f;
-    if ((cur < 0.0f && (cx < gw / 3.0f + band || b->x0 < gw * 0.15f))
-        || (cur > 0.0f && (cx > gw * 2.0f / 3.0f - band || b->x1 > gw * 0.85f)))
-        return cur;
-    return hud_place(b);
+    return hud_place(b, s_w ? (float)s_w : 640.0f, 1.0f / (ssx3_Aspect() * 0.75f), hud_margin());
+}
+
+static float hud_place_kept_now(const HudBox *b, float cur)
+{
+    return hud_place_kept(b, cur, s_w ? (float)s_w : 640.0f, 1.0f / (ssx3_Aspect() * 0.75f), hud_margin());
 }
 
 /* At the flip: this frame's pieces joined into elements (union-find over
  * touching boxes), each placed by its union box, for the next frame. */
 static void hud_build_groups(void)
 {
-    static int parent[HUD_MAX_BOXES];
-    int i, j, n = s_hud_nboxes;
-    for (i = 0; i < n; i++)
-        parent[i] = i;
-    for (i = 0; i < n; i++)
-        for (j = i + 1; j < n; j++)
-            if (hud_touch(&s_hud_boxes[i], &s_hud_boxes[j])) {
-                int a = i, b = j;
-                while (parent[a] != a) a = parent[a] = parent[parent[a]];
-                while (parent[b] != b) b = parent[b] = parent[parent[b]];
-                if (a != b)
-                    parent[b] = a;
-            }
-    /* Roots point to themselves; each becomes a group, its entry relabelled
-     * -1 - group so the walk below stops there. */
-    s_hud_ngroups = 0;
-    for (i = 0; i < n; i++) {
-        if (parent[i] == i) {
-            int g = s_hud_ngroups++;
-            s_hud_groups[g].b = s_hud_boxes[i];
-            parent[i] = -1 - g;
-        }
-    }
-    for (i = 0; i < n; i++) {
-        int r = i, g;
-        if (parent[i] < 0)
-            continue;
-        while (parent[r] >= 0) r = parent[r];
-        g = -1 - parent[r];
-        if (s_hud_boxes[i].x0 < s_hud_groups[g].b.x0) s_hud_groups[g].b.x0 = s_hud_boxes[i].x0;
-        if (s_hud_boxes[i].x1 > s_hud_groups[g].b.x1) s_hud_groups[g].b.x1 = s_hud_boxes[i].x1;
-        if (s_hud_boxes[i].y0 < s_hud_groups[g].b.y0) s_hud_groups[g].b.y0 = s_hud_boxes[i].y0;
-        if (s_hud_boxes[i].y1 > s_hud_groups[g].b.y1) s_hud_groups[g].b.y1 = s_hud_boxes[i].y1;
-    }
+    static HudBox box[HUD_MAX_BOXES];
+    int i;
+    s_hud_ngroups = hud_group(s_hud_boxes, s_hud_nboxes, s_w ? (float)s_w : 640.0f, box);
+    for (i = 0; i < s_hud_ngroups; i++)
+        s_hud_groups[i].b = box[i];
     {
         /* Each element against last frame's: the one at the same place
          * (overlapping, or centres within HUD_MOTION_PX) hands over its
@@ -1143,7 +1053,7 @@ static void hud_build_groups(void)
             nprev = 0;
         for (i = 0; i < s_hud_ngroups; i++) {
             HudGroup *g = &s_hud_groups[i];
-            float want = hud_place(&g->b), best = 1e9f;
+            float want = hud_place_now(&g->b), best = 1e9f;
             int k, m = -1;
             for (k = 0; k < nprev; k++) {
                 const HudBox *a = &prev[k].b;
@@ -1169,7 +1079,7 @@ static void hud_build_groups(void)
                 continue;
             }
             g->shift = prev[m].shift; g->from = prev[m].from; g->changed = prev[m].changed;
-            want = hud_place_kept(&g->b, g->shift);
+            want = hud_place_kept_now(&g->b, g->shift);
             if (want == g->shift) {
                 if (prev[m].pend_n > 0 && flicker_said < 50) {
                     /* Asked for another placement for a few frames, then back:
@@ -1229,7 +1139,7 @@ static float hud_shift(const Nv2aVshOutput *v, uint32_t n)
     HudBox b = {1e9f, -1e9f, 1e9f, -1e9f};
     float gw = s_w ? (float)s_w : 640.0f;
     uint32_t i;
-    int g, menu;
+    int menu;
     if (!n || !hud_edges_on())
         return 0.0f;
     menu = ssx3_InGameMenuUp();
@@ -1246,26 +1156,17 @@ static float hud_shift(const Nv2aVshOutput *v, uint32_t n)
     if (b.x1 - b.x0 > gw * 0.9f)
         return hud_traced(&b, n, 0.0f, "full width");
     if (b.x1 - b.x0 > gw * HUD_PIECE_MAX)
-        return hud_traced(&b, n, menu ? 0.0f : hud_place(&b), "wide: alone, by its centre");
+        return hud_traced(&b, n, menu ? 0.0f : hud_place_now(&b), "wide: alone, by its centre");
     if (s_hud_nboxes < HUD_MAX_BOXES)
         s_hud_boxes[s_hud_nboxes++] = b;
     if (menu)
         return hud_traced(&b, n, 0.0f, "menu up: recorded, not moved");
     {
-        int best = -1;
-        float best_gap = 1e9f;
-        for (g = 0; g < s_hud_ngroups; g++) {
-            const HudBox *e = &s_hud_groups[g].b;
-            float gap = b.x0 > e->x1 ? b.x0 - e->x1 : e->x0 > b.x1 ? e->x0 - b.x1 : 0.0f;
-            if (gap < best_gap && hud_near(&b, e, HUD_MOTION_PX)) {
-                best_gap = gap;
-                best = g;
-            }
-        }
+        int best = hud_find(&b, s_hud_groups, s_hud_ngroups);
         if (best >= 0)
             return hud_traced(&b, n, s_hud_groups[best].shift, "in last frame's element");
     }
-    return hud_traced(&b, n, hud_place(&b), "new: by its own centre");
+    return hud_traced(&b, n, hud_place_now(&b), "new: by its own centre");
 }
 
 /* Vertex 0 of a GPU-path draw through the CPU interpreter (the program and
