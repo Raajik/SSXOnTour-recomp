@@ -902,7 +902,7 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
         /* RECOMP_WIDESCREEN -> RECOMP_ASPECT (width / height), which the
          * camera wrapper, the renderer and the window read: "auto" = the
          * primary monitor's shape to start with (32:9 on a 5120x1440
-         * screen), then the window's whenever it is resized (vkr_backend.c
+         * screen; elsewhere RECOMP_ASPECT as given, else 4:3), then the window's whenever it is resized (vkr_backend.c
          * follow_window); "1" = 16:9, "W:H" = that, "0" = none (4:3).
          * Narrower than 4:3: none. */
         const char *ws = getenv("RECOMP_WIDESCREEN");
@@ -911,6 +911,10 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance,
 #ifdef _WIN32
             int cx = GetSystemMetrics(SM_CXSCREEN), cy = GetSystemMetrics(SM_CYSCREEN);
             a = cy > 0 ? (double)cx / cy : 0;
+#else
+            /* The launcher (launcher_sdl.c) passes the monitor's shape. */
+            const char *e = getenv("RECOMP_ASPECT");
+            a = e ? atof(e) : 0;
 #endif
         } else if (ws && strchr(ws, ':')) {
             double w = atof(ws), h = atof(strchr(ws, ':') + 1);

@@ -11,6 +11,8 @@ copy (the translated code, the program, texture packs) stays on your machine; pl
 ## What you get
 
 - **Sharp at any resolution:** 480p up to 4K, with up to 8x anti-aliasing and 16x anisotropic filtering.
+- **Widescreen races:** 16:9, 21:9 or 32:9, with more of the mountain on the sides and the HUD at the screen's
+  edges. Menus stay 4:3 between side bars, as they were drawn.
 - **Ink & Color** (optional): richer colours and black ink outlines on the 3D world, for a comic-book look.
 - **CRT TV shader** (optional), for the old-television look.
 - **Upscaled textures** (optional): an AI-upscaled copy of the game's textures, made from your own copy.
@@ -39,7 +41,6 @@ keyboard, music and sound, saving and loading.
 
 Not supported yet:
 
-- **Widescreen.** The game is 4:3 and shows black bars on a wide screen.
 - **Other regions.** Only the North American (NTSC-U) version works. Another version has its code at other addresses
   and is refused; [docs/BRINGUP.md](docs/BRINGUP.md) explains what a port to it involves.
 - **Windows, macOS, browser.** Linux x86-64 only. (The Windows and WebAssembly builds this project inherited have not
@@ -86,6 +87,10 @@ tools/play.sh             # or start the game straight away
 | F11 or Alt+Enter | Fullscreen | F3 | FPS counter |
 
 **Saves** go to `~/.local/share/xboxrecomp/UDATA/45410082/`.
+
+**Widescreen:** "Aspect ratio" in the launcher. Auto follows your monitor, then the window's shape when you resize
+it; "4:3 (original)" turns it off. Without the launcher: `RECOMP_WIDESCREEN=16:9 tools/play.sh` (or `21:9`, `32:9`,
+`0`). Untick "HUD at the screen edges" to keep the HUD in the middle 4:3.
 
 **Intro movies** are skipped. To watch them, untick "Skip the intro movies" in the launcher, or run
 `RECOMP_SKIP_INTRO=0 tools/play.sh`.

@@ -9,10 +9,11 @@
  *  - no Fullscreen, FPS counter or Audio output rows: the SDL game window
  *    reads neither RECOMP_FULLSCREEN nor RECOMP_FPS_OVERLAY, and 5.1 output
  *    is XAudio2 only. Their keys in the ini are kept as they are.
- *  - "Auto" resolution is resolved here from the desktop the launcher is on;
- *    main.c asks the monitor only on Windows.
- *  - no aspect ratio, draw distance, shadow, HD texture, HUD, fast boot,
- *    debug menu or money rows: they need SSX 3's game code or packs.
+ *  - "Auto" resolution and aspect ratio are resolved here from the desktop
+ *    the launcher is on (the aspect as RECOMP_ASPECT); main.c asks the
+ *    monitor only on Windows.
+ *  - no draw distance, shadow, HD texture, fast boot, debug menu or money
+ *    rows: they need SSX 3's game code or packs.
  *  - RECOMP_USB_PADS is set to the number of controllers, as main.c does
  *    from XInput on Windows, so a second controller makes Multi Play.
  *  - the game's output goes to logs/ beside the game folder when the
@@ -28,6 +29,7 @@
 #include <SDL.h>
 #include <SDL_ttf.h>
 #include "mods_list.h"
+#include "monitor_aspect.h"
 #include <fontconfig/fontconfig.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -58,6 +60,13 @@ static const Choice k_res[] = {
     {"1080p", "1080"},
     {"1440p", "1440"},
     {"2160p (4K)", "2160"},
+};
+static const Choice k_aspect[] = {
+    {"Auto (follows the window)", "auto"},
+    {"16:9", "16:9"},
+    {"21:9", "21:9"},
+    {"32:9", "32:9"},
+    {"4:3 (original)", "0"},
 };
 static const Choice k_aniso[] = {
     {"Trilinear", "0"},
@@ -172,7 +181,7 @@ static void ini_save(void)
 /* ---- the form's state ---------------------------------------------------- */
 
 static char s_path[PATH_MAX];
-static int s_res, s_msaa, s_aniso;
+static int s_res, s_aspect, s_msaa, s_aniso, s_hud_edges = 1;
 static int s_crt, s_skipintro;
 static int s_ink, s_ink_color = 4, s_ink_sharpen = 4, s_ink_lines = 4;   /* Ink & Color; k_pct indices */
 static int s_loglevel = 2;
@@ -320,6 +329,8 @@ static void load_settings(void)
         }
     }
     s_res = ini_int("resolution", 0);
+    s_aspect = ini_int("aspect", 0);
+    s_hud_edges = ini_int("hud_edges", 1);
     s_msaa = ini_int("msaa", 2);
     s_aniso = ini_int("aniso", 3);
     s_crt = ini_int("crt", 0);
@@ -336,6 +347,8 @@ static void save_settings(void)
 {
     ini_set("game_dir", s_path);
     ini_set_int("resolution", s_res);
+    ini_set_int("aspect", s_aspect);
+    ini_set_int("hud_edges", s_hud_edges);
     ini_set_int("msaa", s_msaa);
     ini_set_int("aniso", s_aniso);
     ini_set_int("crt", s_crt);
@@ -623,6 +636,9 @@ static void play(void)
     } else {
         env_set("RECOMP_RES", NULL);
     }
+    env_set("RECOMP_WIDESCREEN", pick(k_aspect, N(k_aspect), s_aspect));
+    env_set("RECOMP_ASPECT", s_aspect == 0 && have_dm && monitor_aspect(dm.w, dm.h, buf, sizeof buf) ? buf : NULL);
+    env_set("RECOMP_HUD_EDGES", s_hud_edges ? NULL : "0");
     env_set("RECOMP_MSAA", pick(k_msaa, N(k_msaa), s_msaa));
     env_set("RECOMP_ANISO", pick(k_aniso, N(k_aniso), s_aniso));
     env_set("RECOMP_CRT", s_crt ? "1" : NULL);
@@ -799,7 +815,7 @@ static void check_mark(int x, int y, int size, SDL_Color c)
 /* ---- widgets: immediate mode --------------------------------------------- */
 
 enum {
-    W_NONE, W_PATH, W_RES, W_MSAA, W_ANISO, W_LOGLEVEL,
+    W_NONE, W_PATH, W_RES, W_ASPECT, W_MSAA, W_ANISO, W_LOGLEVEL,
     W_INK_COLOR, W_INK_SHARPEN, W_INK_LINES
 };
 
@@ -935,10 +951,11 @@ static void row_label(const char *s, int x, int y, int h)
 static int draw_form(int *want_play)
 {
     const int L = 20, CX = 160, CW = 300, RH = 26;
-    static char auto_res[96];
-    static Choice res[N(k_res)];
+    static char auto_res[96], auto_aspect[96];
+    static Choice res[N(k_res)], aspect[N(k_aspect)];
     int y = 14, i;
     SDL_DisplayMode dm;
+    int have_dm;
 
     combo_click();
     color(C_BG);
@@ -960,7 +977,8 @@ static int draw_form(int *want_play)
 
     heading("Display", L, y);
     y += 26;
-    if (SDL_GetDesktopDisplayMode(SDL_GetWindowDisplayIndex(s_win), &dm) == 0 && dm.h > 0)
+    have_dm = SDL_GetDesktopDisplayMode(SDL_GetWindowDisplayIndex(s_win), &dm) == 0 && dm.h > 0;
+    if (have_dm)
         snprintf(auto_res, sizeof auto_res, "Auto (your monitor: %dp)", dm.h);
     else
         snprintf(auto_res, sizeof auto_res, "%s", k_res[0].label);
@@ -969,12 +987,23 @@ static int draw_form(int *want_play)
     row_label("Resolution", L, y, RH);
     combo(W_RES, CX, y, CW, RH, res, N(res), &s_res);
     y += RH + 6;
+    if (have_dm && monitor_aspect(dm.w, dm.h, auto_aspect, sizeof auto_aspect))
+        snprintf(auto_aspect, sizeof auto_aspect, "Auto (your monitor: %dx%d)", dm.w, dm.h);
+    else
+        snprintf(auto_aspect, sizeof auto_aspect, "%s", k_aspect[0].label);
+    memcpy(aspect, k_aspect, sizeof aspect);
+    aspect[0].label = auto_aspect;
+    row_label("Aspect ratio", L, y, RH);
+    combo(W_ASPECT, CX, y, CW, RH, aspect, N(aspect), &s_aspect);
+    y += RH + 6;
     row_label("Anti-aliasing", L, y, RH);
     combo(W_MSAA, CX, y, CW, RH, k_msaa, N(k_msaa), &s_msaa);
     y += RH + 6;
     row_label("Texture filtering", L, y, RH);
     combo(W_ANISO, CX, y, CW, RH, k_aniso, N(k_aniso), &s_aniso);
     y += RH + 10;
+    checkbox(L, y, 440, "HUD at the screen edges (widescreen)", &s_hud_edges);
+    y += 24;
     checkbox(L, y, 440, "CRT TV shader (needs a resolution above 480p)", &s_crt);
     y += 24;
     checkbox(L, y, 520, "Ink & Color: richer colours and black ink outlines (3D world only)", &s_ink);
