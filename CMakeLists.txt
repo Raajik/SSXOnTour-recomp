@@ -241,6 +241,9 @@ else()
     # The texture dump skips surfaces redrawn every frame (tests/hdtex_dump_test.c).
     add_executable(hdtex_dump_test tests/hdtex_dump_test.c src/vk/vkr_hdtex.c)
     add_test(NAME hdtex_dump_test COMMAND hdtex_dump_test)
+    # "In game" and widescreen follow the race camera (tests/ingame_hooks_test.c).
+    add_executable(ingame_hooks_test tests/ingame_hooks_test.c src/game_hooks.c)
+    add_test(NAME ingame_hooks_test COMMAND ingame_hooks_test)
     # The shop-preview mod maker (tools/shop_preview_mod.py; the shop screens are checked when game/ has them).
     find_package(Python3 COMPONENTS Interpreter)
     if(Python3_FOUND)
