@@ -1,41 +1,59 @@
-/* src/game_hooks.c: "in game" follows the race camera, with RECOMP_INGAME_MS
- * of slack, and widescreen needs both a wide target and being in game. */
+/* src/game_hooks.c: "in game" is SSX On Tour's event-running flag, "menu up"
+ * its in-race overlay stack, and widescreen needs a wide target and being in
+ * game. Guest memory is faked: g_xbox_mem_offset points at a buffer. */
+#include <stddef.h>
 #include <stdint.h>
 #include <stdio.h>
-#include <stdlib.h>
+#include <string.h>
 
-void ssxot_CameraUsed(uint32_t now_ms);
-int ssxot_InGameAt(uint32_t now_ms);
-void ssx3_SetAspect(float a);
+int ssx3_InGame(void);
+int ssx3_InGameMenuUp(void);
 int ssx3_WidescreenNow(void);
-uint32_t ssxot_NowMs(void);
+void ssx3_SetAspect(float a);
+
+#define LO        0x0036E000u       /* the buffer covers both addresses */
+#define EVENT_ON  0x0036E71Cu
+#define OVERLAYS  0x003A4078u
+static uint8_t s_ram[OVERLAYS + 4 - LO];
+ptrdiff_t g_xbox_mem_offset;
+
+static void poke(uint32_t va, uint32_t v) { memcpy(&s_ram[va - LO], &v, 4); }
 
 static int fails;
 #define CHECK(c) do { if (!(c)) { fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); fails++; } } while (0)
 
 int main(void)
 {
-    setenv("RECOMP_INGAME_MS", "100", 1);
-
-    /* Title and menus: no camera yet. */
-    CHECK(!ssxot_InGameAt(0));
-    CHECK(!ssxot_InGameAt(5000));
-
-    /* Race: in game up to the window's end, out after it. */
-    ssxot_CameraUsed(1000);
-    CHECK(ssxot_InGameAt(1000));
-    CHECK(ssxot_InGameAt(1100));
-    CHECK(!ssxot_InGameAt(1101));
-
-    /* The millisecond clock wrapping mid-race. */
-    ssxot_CameraUsed(0xFFFFFFF0u);
-    CHECK(ssxot_InGameAt(0x10));
-    CHECK(!ssxot_InGameAt(0x100));
-
-    /* Widescreen: wide target and in game, never 4:3. */
-    ssxot_CameraUsed(ssxot_NowMs());
+    /* Before guest memory exists: nothing. */
     ssx3_SetAspect(16.0f / 9.0f);
+    CHECK(!ssx3_InGame());
+    CHECK(!ssx3_InGameMenuUp());
+    CHECK(!ssx3_WidescreenNow());
+
+    g_xbox_mem_offset = (ptrdiff_t)((uintptr_t)s_ram - LO);
+
+    /* Front end: no event. */
+    CHECK(!ssx3_InGame());
+    CHECK(!ssx3_WidescreenNow());
+
+    /* Racing. */
+    poke(EVENT_ON, 1);
+    CHECK(ssx3_InGame());
+    CHECK(!ssx3_InGameMenuUp());
     CHECK(ssx3_WidescreenNow());
+
+    /* Briefing, pause or quit dialog over the race: still in game. */
+    poke(OVERLAYS, 1);
+    CHECK(ssx3_InGame());
+    CHECK(ssx3_InGameMenuUp());
+    CHECK(ssx3_WidescreenNow());
+
+    /* A stale overlay depth outside an event is not a menu over a race. */
+    poke(EVENT_ON, 0);
+    CHECK(!ssx3_InGameMenuUp());
+
+    /* 4:3 target: never widescreen. */
+    poke(EVENT_ON, 1);
     ssx3_SetAspect(4.0f / 3.0f);
     CHECK(!ssx3_WidescreenNow());
 

@@ -66,11 +66,20 @@ matching game files as empty (`tests/kernel_mods`). Verified.
   Its only caller is the race camera `sub_001E4930`; fovy at esp+8, aspect at esp+12, as in SSX 3's `0x0024EA13`.
   Called every race frame (fovy 1.4192, aspect 4:3, zn 25, zf 30000; sometimes a second camera, fovy 1.2565 zn 30)
   and never in the title or menus. Observed with a trace override in a headless race.
-- `src/ssxot_overrides.c` widens a 4:3 aspect to the target's when `RECOMP_WIDESCREEN` is on. "In game", and so
-  widescreen, means the camera ran in the last `RECOMP_INGAME_MS` (default 250) ms (`src/game_hooks.c`); the
-  game's own race-state variable is not known yet. Menus stay 4:3 with side bars. Verified in headless races at
-  16:9 and at 4:3 (`RECOMP_WIDESCREEN=0` matches the previous build). Not checked: pause, results and loading
-  screens, and objects appearing at the wider edges (the game culls for 4:3).
+- `src/ssxot_overrides.c` widens a 4:3 aspect to the target's when `RECOMP_WIDESCREEN` is on and the game is in
+  an event (`src/game_hooks.c`). Menus stay 4:3 with side bars. Verified in headless races at 16:9 and at 4:3
+  (`RECOMP_WIDESCREEN=0` matches the previous build). Not checked: objects appearing at the wider edges (the game
+  culls for 4:3).
+- Game state, found by diffing `.data` snapshots labelled by screenshot (`tools/snap_data.py`) and then reading
+  the code that writes the words. Observed in headless runs (front end, loading, briefing, countdown, racing,
+  pause, quit dialog, quit to the map):
+  - `0x0036E71C`: 1 while an event runs, from the briefing through the loading screen after it; 0 in the front
+    end and on the loading screen before it. Set by `sub_000C8380`, cleared by `sub_000D7390` and
+    `sub_000D4E70`, always together with `0x003859EC` and `0x00385A28`.
+  - `0x003A4078`: depth of the in-race overlay stack (entries from `0x3A4034`, current value at `0x3A4074`);
+    push `sub_000C9070`, replace top `sub_000C4470`, clear `sub_000C4490`. 1 under the briefing, pause and
+    quit dialog (state 15), 0 while racing and in the front end.
+  - Not yet seen: the results screen, The Tour's events, freeride, multiplayer, replays.
 
 ## Tools that found these
 
