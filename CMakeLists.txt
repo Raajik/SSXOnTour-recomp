@@ -181,13 +181,13 @@ if(EMSCRIPTEN)
     # The same renderer interface (src/vk/vkr.h, driven by vkr_backend.c) on
     # WebGPU: src/web/wgr.c records frames, web/gpu.js replays them on the
     # page thread. RECOMP_GPU=sw keeps the software rasteriser.
-    target_sources(${PROJECT_NAME} PRIVATE src/vk/vkr_backend.c src/web/wgr.c)
+    target_sources(${PROJECT_NAME} PRIVATE src/vk/vkr_backend.c src/vk/vkr_hud.c src/web/wgr.c)
     target_include_directories(${PROJECT_NAME} PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src/vk ${XBOXRECOMP_DIR}/src/kernel)
     target_compile_definitions(${PROJECT_NAME} PRIVATE SSX3_VULKAN=1)
 elseif(SSX3_VULKAN)
     add_subdirectory(src/vk ${CMAKE_BINARY_DIR}/vk)
-    target_sources(${PROJECT_NAME} PRIVATE src/vk/vkr_backend.c src/vk/vkr_hdtex.c)
+    target_sources(${PROJECT_NAME} PRIVATE src/vk/vkr_backend.c src/vk/vkr_hud.c src/vk/vkr_hdtex.c)
     target_include_directories(${PROJECT_NAME} PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/src/vk ${XBOXRECOMP_DIR}/src/kernel)
     target_link_libraries(${PROJECT_NAME} PRIVATE vkr)
@@ -248,6 +248,9 @@ else()
     # "In game" and widescreen follow the race camera (tests/ingame_hooks_test.c).
     add_executable(ingame_hooks_test tests/ingame_hooks_test.c src/game_hooks.c)
     add_test(NAME ingame_hooks_test COMMAND ingame_hooks_test)
+    # Which HUD pieces move to the screen edges in widescreen (tests/hud_layout_test.c).
+    add_executable(hud_layout_test tests/hud_layout_test.c src/vk/vkr_hud.c)
+    add_test(NAME hud_layout_test COMMAND hud_layout_test)
     # The shop-preview mod maker (tools/shop_preview_mod.py; the shop screens are checked when game/ has them).
     find_package(Python3 COMPONENTS Interpreter)
     if(Python3_FOUND)

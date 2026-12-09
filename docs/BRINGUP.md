@@ -89,6 +89,12 @@ matching game files as empty (`tests/kernel_mods`). Verified.
   It now opens borderless fullscreen with `RECOMP_FULLSCREEN=1` (the Linux launcher's default) and toggles on F11
   / Alt+Enter (toolkit patch, `fb_present_sdl.c`). Seen in Steam Deck logs (`[FBWIN] framebuffer window open
   (640x480)`, `window 640x480: frame aspect 1.333`); verified on a desktop: `[FBWIN] window 1920x1080`, frame 1.778.
+- Widescreen HUD in Collection Agency (#20): the clock, drawn a glyph at a time across the centre line, joined the
+  progress bar a word space to its left and the song notification drawn over its last digit. The row was one
+  element as wide as the screen and stayed in the middle while a song was shown, then went to the left edge,
+  clock included. Text across the centre line is now a centred element that joins only a piece holding it whole
+  (`src/vk/vkr_hud.c`, `tests/hud_layout_test.c`). Seen with `RECOMP_HUD_TRACE=1`; headless runs need
+  `RECOMP_WIDESCREEN=1`, since `auto` follows the 640x480 dummy window to 4:3.
 
 ## Tools that found these
 
