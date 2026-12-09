@@ -60,6 +60,18 @@ gives a different camera, and the ink lines came and went. Verified with `RECOMP
 `RECOMP_SKIP_INTRO` (default on) skips the EA logo and intro movie through `RECOMP_EMPTY_FILES`, which serves
 matching game files as empty (`tests/kernel_mods`). Verified.
 
+## Widescreen
+
+- `D3DXMatrixPerspectiveFovLH` is `0x002D5733` (stores +1.0 at +0x2C; the RH variant `0x002D569F` stores -1.0).
+  Its only caller is the race camera `sub_001E4930`; fovy at esp+8, aspect at esp+12, as in SSX 3's `0x0024EA13`.
+  Called every race frame (fovy 1.4192, aspect 4:3, zn 25, zf 30000; sometimes a second camera, fovy 1.2565 zn 30)
+  and never in the title or menus. Observed with a trace override in a headless race.
+- `src/ssxot_overrides.c` widens a 4:3 aspect to the target's when `RECOMP_WIDESCREEN` is on. "In game", and so
+  widescreen, means the camera ran in the last `RECOMP_INGAME_MS` (default 250) ms (`src/game_hooks.c`); the
+  game's own race-state variable is not known yet. Menus stay 4:3 with side bars. Verified in headless races at
+  16:9 and at 4:3 (`RECOMP_WIDESCREEN=0` matches the previous build). Not checked: pause, results and loading
+  screens, and objects appearing at the wider edges (the game culls for 4:3).
+
 ## Tools that found these
 
 - gdb on the running game: guest memory is at `0x100000000000 + VA`; thread samples
