@@ -292,14 +292,11 @@ void sub_00226C8E(void)
  * Widescreen: D3DXMatrixPerspectiveFovLH(pOut, fovy, aspect, zn, zf).
  *
  * Its only caller is the race camera (sub_001E4930), called every frame of a
- * race and never in the title or menus. Each call marks the game as in a race
- * (game_hooks.c), and when the target is wider than 4:3 a 4:3 camera gets the
- * target's aspect: same vertical view, more on the sides, which the renderer
+ * race and never in the title or menus. In game (game_hooks.c) with a target
+ * wider than 4:3, a 4:3 camera gets the target's aspect: same vertical view, more on the sides, which the renderer
  * then shows unsqueezed (SSX3-recomp does this at its sub_0024EA13).
  */
 extern void sub_002D5733_gen(void);
-extern void ssxot_CameraUsed(uint32_t now_ms);
-extern uint32_t ssxot_NowMs(void);
 extern int ssx3_WidescreenNow(void);
 extern float ssx3_Aspect(void);
 void sub_002D5733(void)
@@ -307,7 +304,6 @@ void sub_002D5733(void)
     uint32_t a = MEM32(g_esp + 12);
     float aspect;
     memcpy(&aspect, &a, sizeof aspect);
-    ssxot_CameraUsed(ssxot_NowMs());
     if (ssx3_WidescreenNow() && fabsf(aspect - 4.0f / 3.0f) < 0.01f) {
         aspect *= ssx3_Aspect() * 0.75f;
         memcpy(&a, &aspect, sizeof a);
