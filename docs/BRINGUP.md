@@ -64,8 +64,12 @@ matching game files as empty (`tests/kernel_mods`). Verified.
 
 - `D3DXMatrixPerspectiveFovLH` is `0x002D5733` (stores +1.0 at +0x2C; the RH variant `0x002D569F` stores -1.0).
   Its only caller is the race camera `sub_001E4930`; fovy at esp+8, aspect at esp+12, as in SSX 3's `0x0024EA13`.
-  Called every race frame (fovy 1.4192, aspect 4:3, zn 25, zf 30000; sometimes a second camera, fovy 1.2565 zn 30)
-  and never in the title or menus. Observed with a trace override in a headless race.
+  Never called in the title or menus. In a race, `sub_000DDEF0` builds two projections every frame into the same
+  matrix (`0x81214E90` in one run), both 4:3: fovy 1.4192 zn 25 (call returning to `0x000DE04C`), then, after an
+  indirect draw call, fovy 1.2565 zn 30 (`0x000DE0BE`). Both draw to the screen, so both are widened. Leaving the
+  second at 4:3 stretches the whole world sideways (trees, slope, rider), so it draws the main scene. Leaving the
+  first at 4:3 changes only a small patch of distant scenery, so it most likely draws the far backdrop. Observed:
+  a trace override in a headless race, then paused frames with each projection in turn left at 4:3.
 - `src/ssxot_overrides.c` widens a 4:3 aspect to the target's when `RECOMP_WIDESCREEN` is on and the game is in
   an event (`src/game_hooks.c`). Menus stay 4:3 with side bars. Verified in headless races at 16:9 and at 4:3
   (`RECOMP_WIDESCREEN=0` matches the previous build). Not checked: objects appearing at the wider edges (the game

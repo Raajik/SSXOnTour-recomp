@@ -291,10 +291,12 @@ void sub_00226C8E(void)
 /*
  * Widescreen: D3DXMatrixPerspectiveFovLH(pOut, fovy, aspect, zn, zf).
  *
- * Its only caller is the race camera (sub_001E4930), called every frame of a
- * race and never in the title or menus. In game (game_hooks.c) with a target
- * wider than 4:3, a 4:3 camera gets the target's aspect: same vertical view, more on the sides, which the renderer
- * then shows unsqueezed (SSX3-recomp does this at its sub_0024EA13).
+ * Its only caller is the race camera (sub_001E4930), called twice every frame
+ * of a race (the far backdrop, then the world; docs/BRINGUP.md) and never in
+ * the title or menus. In game (game_hooks.c) with a target wider than 4:3, a
+ * 4:3 camera gets the target's aspect: same vertical view, more on the sides,
+ * which the renderer then shows unsqueezed (SSX3-recomp does this at its
+ * sub_0024EA13).
  */
 extern void sub_002D5733_gen(void);
 extern int ssx3_WidescreenNow(void);
