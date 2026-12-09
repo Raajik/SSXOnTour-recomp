@@ -1,0 +1,16 @@
+/* The launcher's "Auto" aspect ratio (monitor_aspect.h). */
+#include "monitor_aspect.h"
+
+#include <stdio.h>
+
+int monitor_aspect(int w, int h, char *buf, size_t n)
+{
+    /* The range main.c accepts for RECOMP_ASPECT. */
+    double a = w > 0 && h > 0 ? (double)w / h : 0;
+    int wide = a > 4.0 / 3.0 + 0.01 && a < 8.0;
+    if (n)
+        snprintf(buf, n, "%s", "");
+    if (wide && n)
+        snprintf(buf, n, "%.4f", a);
+    return wide;
+}

@@ -227,7 +227,8 @@ else()
     find_package(SDL2_ttf QUIET)
     find_package(Fontconfig QUIET)
     if(TARGET SDL2::SDL2 AND TARGET SDL2_ttf::SDL2_ttf AND TARGET Fontconfig::Fontconfig)
-        add_executable(ssx3_launcher src/launcher/launcher_sdl.c src/launcher/mods_list.c)
+        add_executable(ssx3_launcher src/launcher/launcher_sdl.c src/launcher/mods_list.c
+                       src/launcher/monitor_aspect.c)
         set_target_properties(ssx3_launcher PROPERTIES OUTPUT_NAME launcher)
         target_link_libraries(ssx3_launcher PRIVATE SDL2::SDL2 SDL2_ttf::SDL2_ttf
                               Fontconfig::Fontconfig)
@@ -238,6 +239,9 @@ else()
     enable_testing()
     add_executable(mods_list_test tests/mods_list_test.c src/launcher/mods_list.c)
     add_test(NAME mods_list_test COMMAND mods_list_test)
+    # The launcher's "Auto" aspect ratio from the monitor's size (tests/monitor_aspect_test.c).
+    add_executable(monitor_aspect_test tests/monitor_aspect_test.c src/launcher/monitor_aspect.c)
+    add_test(NAME monitor_aspect_test COMMAND monitor_aspect_test)
     # The texture dump skips surfaces redrawn every frame (tests/hdtex_dump_test.c).
     add_executable(hdtex_dump_test tests/hdtex_dump_test.c src/vk/vkr_hdtex.c)
     add_test(NAME hdtex_dump_test COMMAND hdtex_dump_test)
